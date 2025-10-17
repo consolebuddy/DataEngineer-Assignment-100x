@@ -1,0 +1,57 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pdb
+*.egg-info/
+.eggs
+*.log
+
+# Virtual environment
+.venv/
+env/
+venv/
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE / Editor specific
+.vscode/
+.idea/
+*.iml
+
+# Local environment files
+.env
+.env.local
+.env.*.backup
+
+# MySQL dumps or temp data
+*.sql~
+*.sql.bak
+*.dump
+*.backup
+
+# Docker artifacts
+*.pid
+*.tar
+*/mysql_data/
+docker/logs/
+docker/data/
+
+# Field config cache (if any temp parse files)
+*.xlsx~
+~$*.xlsx
+
+# Generated documentation artifacts
+*.pdf
+*.html
+
+# Temporary build or temp processing files
+tmp/
+temp/
+.cache/

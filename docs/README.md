@@ -89,13 +89,137 @@ For MySQL Docker image reference:
 
 ## Solutions and Instructions (Filed by Candidate)
 
-**Document your database design and solution here:**
+# Database Design and ETL Documentation
 
-- Explain your schema and any design decisions
-- Give clear instructions on how to run and test your script
+## 1. Database Design and Schema Decisions
 
-**Document your ETL logic here:**
+### 1.1 Goals
+- Normalize raw JSON property data into relational MySQL tables.
+- Separate 1:N relationships (Valuation, HOA, Rehab arrays) into child tables.
+- Preserve scalar fields in the `property` table.
+- Enforce integrity using primary keys and foreign keys.
+- Avoid ORMs; use hand-written SQL DDL in `sql/001_schema.sql`.
 
-- Outline your approach and design
-- Provide instructions and code snippets for running the ETL
-- List any requirements
+### 1.2 Schema Overview
+
+| Table      | Purpose |
+|-----------|--------|
+| `property` | Core property master record (one row per property) |
+| `leads` | Stores review status, broker and reviewer info linked to property |
+| `taxes` | Stores tax amount linked to property |
+| `valuation` | Child table for 1:N valuation metrics per property |
+| `hoa` | Child table for HOA flags/amounts per property |
+| `rehab` | Child table for rehab cost flags and numeric estimates per property |
+
+### 1.3 Relationships
+- `leads.property_id → property.id`
+- `taxes.property_id → property.id`
+- `valuation.property_id → property.id`
+- `hoa.property_id → property.id`
+- `rehab.property_id → property.id`
+- All foreign keys enforced with `ON DELETE CASCADE`.
+
+### 1.4 Indexing Strategy
+- Indexed `(city, state, zip)` on property to optimize location queries.
+- Indexed `most_recent_status` on leads to optimize pipeline reporting.
+- Indexes created conditionally using `information_schema` to be idempotent.
+
+---
+
+## 2. How to Run and Test
+
+### 2.1 Environment Variables Required
+
+```bash
+export MYSQL_HOST=127.0.0.1
+export MYSQL_PORT=3306
+export MYSQL_DATABASE=home_db
+export MYSQL_USER=root          # use root for --init_schema
+export MYSQL_PASSWORD=your_root_password
+
+# Optional (has defaults)
+export INPUT_JSON=/mnt/data/fake_property_data.json
+export FIELD_CONFIG="/mnt/data/Field Config.xlsx"
+```
+
+### 2.2 Install Python Dependencies
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+### 2.3 Initialize Schema and Load
+
+```bash
+python scripts/etl.py --init_schema
+```
+
+After initial run, switch to application user:
+
+```bash
+export MYSQL_USER=db_user
+export MYSQL_PASSWORD=6equj5_db_user
+python scripts/etl.py
+```
+
+### 2.4 Validate Load in MySQL
+
+```sql
+USE home_db;
+SELECT COUNT(*) FROM property;
+SELECT COUNT(*) FROM valuation;
+SELECT COUNT(*) FROM hoa;
+SELECT COUNT(*) FROM rehab;
+```
+
+---
+
+## 3. ETL Logic and Design
+
+### 3.1 ETL Approach
+- Reads JSON using Python.
+- Parses `Field Config.xlsx` to validate mapping of fields to tables.
+- Cleans numeric fields (`"5649 sqft"` → `5649`).
+- Parses nested arrays (`Valuation`, `HOA`, `Rehab`) and inserts into child tables.
+- Commits transaction after inserting all property and related records.
+- Safe to re-run but inserts new rows unless using upsert logic (optional future enhancement).
+
+### 3.2 ETL Entry Point
+
+```bash
+python scripts/etl.py
+```
+
+### 3.3 Key Functions
+- `insert_property()` — inserts into base table and returns new property_id.
+- `insert_leads()` / `insert_taxes()` — inserts scalar child records.
+- `insert_valuation()` / `insert_hoa()` / `insert_rehab()` — iterates nested arrays.
+
+---
+
+## 4. Requirements
+
+### 4.1 Python Libraries
+
+```
+pandas
+mysql-connector-python
+openpyxl
+python-dotenv (optional convenience)
+```
+
+### 4.2 MySQL 8 with InnoDB engine enabled
+
+---
+
+## 5. Notes & Extensions
+- To make ETL idempotent, add a unique business key (e.g., `property_uid`) and change inserts into upserts.
+- Can add `.env` for automatic environment loading.
+- GUI like Adminer or TablePlus can be optionally added to `docker-compose` for table browsing.
+
+---
+
+
+

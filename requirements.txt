@@ -1,0 +1,4 @@
+pandas==2.2.2
+mysql-connector-python==9.0.0
+openpyxl==3.1.5     # to read Field Config.xlsx
+python-dotenv==1.0.1
